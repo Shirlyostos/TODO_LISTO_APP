@@ -1,131 +1,88 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import "./App.css";
 
 function App() {
-  const [tarea, setTarea] = useState("");
-  const [lista, setLista] = useState([]);
-  const [modoOscuro, setModoOscuro] = useState(false);
-  const [editando, setEditando] = useState(null); // índice de tarea en edición
-  const [textoEditado, setTextoEditado] = useState(""); // texto temporal para edición
+  const [tareas, setTareas] = useState(() => {
+    const saved = localStorage.getItem("tareas");
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [nuevaTarea, setNuevaTarea] = useState("");
+  const [editando, setEditando] = useState(null);
+  const [textoEditado, setTextoEditado] = useState("");
 
-  // 🔹 Cargar tareas desde localStorage al iniciar
   useEffect(() => {
-    const tareasGuardadas = localStorage.getItem("tareas");
-    if (tareasGuardadas) {
-      setLista(JSON.parse(tareasGuardadas));
-    }
+    localStorage.setItem("tareas", JSON.stringify(tareas));
+  }, [tareas]);
 
-    const modoGuardado = localStorage.getItem("modoOscuro");
-    if (modoGuardado === "true") setModoOscuro(true);
-  }, []);
-
-  // 🔹 Guardar tareas en localStorage
-  useEffect(() => {
-    localStorage.setItem("tareas", JSON.stringify(lista));
-  }, [lista]);
-
-  // 🔹 Guardar preferencia de modo
-  useEffect(() => {
-    localStorage.setItem("modoOscuro", modoOscuro);
-  }, [modoOscuro]);
-
-  // Agregar tarea
   const agregarTarea = () => {
-    if (tarea.trim() === "") return;
-    setLista([...lista, { texto: tarea, completada: false }]);
-    setTarea("");
+    if (nuevaTarea.trim() === "") return;
+    setTareas([...tareas, { id: Date.now(), texto: nuevaTarea, completada: false }]);
+    setNuevaTarea("");
   };
 
-  // Cambiar estado de completada
-  const toggleTarea = (index) => {
-    const nuevaLista = [...lista];
-    nuevaLista[index].completada = !nuevaLista[index].completada;
-    setLista(nuevaLista);
+  const eliminarTarea = (id) => {
+    setTareas(tareas.filter((tarea) => tarea.id !== id));
   };
 
-  const iniciarEdicion = (index) => {
-    setEditando(index);
-    setTextoEditado(lista[index].texto);
-  };
-
-  const guardarEdicion = (index) => {
-    if (textoEditado.trim() === "") return;
-    const nuevaLista = [...lista];
-    nuevaLista[index].texto = textoEditado;
-    setLista(nuevaLista);
+  const editarTarea = (id, nuevoTexto) => {
+    setTareas(
+      tareas.map((t) =>
+        t.id === id ? { ...t, texto: nuevoTexto } : t
+      )
+    );
     setEditando(null);
     setTextoEditado("");
   };
 
-  const cancelarEdicion = () => {
-    setEditando(null);
-    setTextoEditado("");
+  const toggleCompletada = (id) => {
+    setTareas(
+      tareas.map((t) =>
+        t.id === id ? { ...t, completada: !t.completada } : t
+      )
+    );
   };
-
-  // Eliminar tarea
-  const eliminarTarea = (index) => {
-    setLista(lista.filter((_, i) => i !== index));
-  };
-
-  // Contador de pendientes
-  const pendientes = lista.filter((t) => !t.completada).length;
 
   return (
-    <div className={`app ${modoOscuro ? "dark" : ""}`}>
-      <h1>🌸 Mi lista de tareas 💜</h1>
+    <div className="app-container">
+      <h1>🌸 Mi Lista De Tareas🌸</h1>
 
-      
-
-      {/* Input y botón */}
-      <div>
+      <div className="input-container">
         <input
           type="text"
-          value={tarea}
-          onChange={(e) => setTarea(e.target.value)}
           placeholder="Escribe una tarea..."
+          value={nuevaTarea}
+          onChange={(e) => setNuevaTarea(e.target.value)}
         />
-        <button onClick={agregarTarea}>Agregar</button>
+        <button onClick={agregarTarea}>➕ Agregar</button>
       </div>
 
-      {/* Contador */}
-      <p style={{ marginTop: "15px", color: modoOscuro ? "#fff" : "#6a0572" }}>
-        {pendientes === 0
-          ? "🎉 No tienes tareas pendientes"
-          : `Tienes ${pendientes} tarea${pendientes > 1 ? "s" : ""} pendiente${
-              pendientes > 1 ? "s" : ""
-            } ✨`}
-      </p>
-
-      {/* Lista de tareas */}
-      <ul>
-        
-          {lista.map((item, index) => (
-            <li
-              key={index}
-              className={item.completada ? "completed" : ""}
-            >
-              {editando === index ? (
+      <div className="todo-box">
+        <ul>
+          {tareas.map((tarea) => (
+            <li key={tarea.id} className={tarea.completada ? "completada" : ""}>
+              {editando === tarea.id ? (
                 <>
-                <input
-                  type="text"
-                  value={textoEditado}
-                  onChange={(e) => setTextoEditado(e.target.value)}
-                />
-                <button onClick={() => guardarEdicion(index)}>✔</button>
-                <button onClick={cancelarEdicion}>❌</button>
-              </>
-            ) : (
-              <>
-              
-              <span>{item.texto}</span>
-              <button onClick={() => toggleTarea(index)}>✔</button>
-              <button onClick={() => eliminarTarea(index)}>❌</button>
-              <button onClick={() => iniciarEdicion(index)}>✏️</button>
-           </>
-            )}
-          </li>
-        ))}
-      </ul>
+                  <input
+                    type="text"
+                    value={textoEditado}
+                    onChange={(e) => setTextoEditado(e.target.value)}
+                  />
+                  <button onClick={() => editarTarea(tarea.id, textoEditado)}>💾 Guardar</button>
+                </>
+              ) : (
+                <>
+                  <span>{tarea.texto}</span>
+                  <div className="btns">
+                    <button onClick={() => toggleCompletada(tarea.id)}>✅</button>
+                    <button onClick={() => { setEditando(tarea.id); setTextoEditado(tarea.texto); }}>✏️</button>
+                    <button onClick={() => eliminarTarea(tarea.id)}>❌</button>
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
